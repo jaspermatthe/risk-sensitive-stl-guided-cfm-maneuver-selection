@@ -21,9 +21,9 @@ source .venv/bin/activate
 python scripts/assets.py
 ```
 
-The last command downloads the pretrained CFM weights, model definition, and arguments from their original sources. It checks all three SHA-256 digests. The thesis used this model directly. If you already have the three files, import them with `python scripts/assets.py --from-dir /path/to/assets`. [Model release](https://github.com/m-kazuki/cfm_mppi/tree/837083ecf5743d1f60d56929170d01c3246685a3) · [Asset manifest](assets/sources.json)
+The last command downloads the pretrained CFM weights, model definition, and arguments from their original sources. It checks all three SHA-256 digests. The thesis used this model directly. [Model release](https://github.com/m-kazuki/cfm_mppi/tree/837083ecf5743d1f60d56929170d01c3246685a3) · [Asset manifest](assets/sources.json)
 
-## Run one hallway encounter
+## Run one hallway scenario
 
 ```bash
 python -m src.run one
@@ -32,9 +32,7 @@ python -m analysis.trajectory
 
 Open `outputs/figures/trajectory.pdf`. The default case uses layout 51, seed 1453822083, Follow–Peek–Pass, and CVaR confidence 0.95. The runner prints the path to its compressed episode record. It contains the poses, pedestrian trajectories, maneuver choices, scores, and outcomes.
 
-**Release check.** Layout 51 reached the goal without contact on both Apple silicon and the thesis Linux system. Arrival times were 21.4 s and 21.5 s, respectively. The trajectories differed. [Single-episode comparison](docs/verification.md#outcome-on-apple-silicon)
-
-## Reproduce the full study
+## Reproduce the full hallway study
 
 Choose one of the following commands. Run the workstation command from the repository root with the environment active.
 

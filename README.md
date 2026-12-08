@@ -4,7 +4,7 @@
 
 Jasper Matthé · University of Washington · 2026
 
-A robot follows a slower pedestrian in a narrow hallway. It can stay behind the lead, peek into the oncoming lane, or pass. At each decision, a pretrained conditional flow matching (CFM) model generates candidate motions. Signal temporal logic (STL) guides each motion toward a maneuver. The planner scores the candidates against the same possible pedestrian futures and executes one control interval.
+A robot follows a slower pedestrian in a narrow hallway. It can stay behind the lead, peek into the oncoming lane, or pass. At each decision, a pretrained conditional flow matching (CFM) model generates candidate motions. Signal temporal logic (STL) guides each motion toward a maneuver. The planner uses Conditional Value at Risk to weigh the scoring of the candidates against the same possible pedestrian futures and executes one control interval.
 
 This repository contains the simulation, frozen experiment design, and analysis for the thesis. It also exposes the four replaceable planner components described in Contribution 3.
 

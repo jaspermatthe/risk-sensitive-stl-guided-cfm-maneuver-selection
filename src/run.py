@@ -5,6 +5,8 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from functools import lru_cache
 import hashlib
+from importlib import import_module
+from itertools import repeat
 from pathlib import Path
 import json
 from multiprocessing import get_context
@@ -37,10 +39,24 @@ def source_digest():
     return digest.hexdigest()
 
 
-def simulate(case, output):
+@lru_cache
+def component_set(module_name):
+    """Load a user-supplied component factory once per worker."""
+    if module_name is None:
+        return Components(), None
+    module = import_module(module_name)
+    parts = module.build_components()
+    if not isinstance(parts, Components):
+        raise TypeError("build_components() must return src.planner.Components.")
+    digest = hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
+    return parts, {"module": module_name, "sha256": digest}
+
+
+def simulate(case, output, module_name=None):
     settings = case.settings()
     folder = output / case.key
     path = folder / "episode.json.gz"
+    parts, extension = component_set(module_name)
     provenance = dict(
         case=asdict(case),
         settings=settings.sections,
@@ -48,6 +64,8 @@ def simulate(case, output):
         sources=source_digest(),
         assets=json.loads((ROOT / "assets/sources.json").read_text())["files"],
     )
+    if extension:
+        provenance["extension"] = extension
     if path.exists():
         if _read_record(path)["provenance"] != provenance:
             raise ValueError(
@@ -76,7 +94,7 @@ def simulate(case, output):
         settings,
         case.policy,
         _episode_ticks(settings),
-        Components(),
+        parts,
     )
     outcomes = _outcomes(poses, people, baseline, decisions, settings)
     _write_record(
@@ -117,6 +135,11 @@ def main():
         action="store_true",
         help="List selected cases without loading weights.",
     )
+    parser.add_argument(
+        "--components",
+        metavar="MODULE",
+        help="Import build_components() from this Python module.",
+    )
     args = parser.parse_args()
     if not 0 <= args.alpha < 1 or args.workers < 1 or not 0 <= args.shard < args.shards:
         parser.error("Check the confidence, worker count, and partition index.")
@@ -133,10 +156,12 @@ def main():
         return
     if args.workers == 1:
         for case in selected:
-            print(simulate(case, args.output), flush=True)
+            print(simulate(case, args.output, args.components), flush=True)
     else:
         with ProcessPoolExecutor(args.workers, mp_context=get_context("spawn")) as pool:
-            for path in pool.map(simulate, selected, [args.output] * len(selected)):
+            for path in pool.map(
+                simulate, selected, repeat(args.output), repeat(args.components)
+            ):
                 print(path, flush=True)
 
 

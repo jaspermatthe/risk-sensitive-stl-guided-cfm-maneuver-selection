@@ -17,3 +17,18 @@ python scripts/compare.py \
 ```
 
 The tool reports the first differing decision and pose, the maximum position difference on common ticks, and any differing outcomes. Its exit status is zero for an exact match.
+
+### Outcome on Apple silicon
+
+One clean-checkout CPU simulation of layout 51 completed in 8 min 47 s with Python 3.10 and PyTorch 2.10.0. The Mac run and the Linux thesis record both reached the goal without pedestrian or wall contact. Neither completed a merge.
+
+| Measurement | Mac rerun | Thesis record |
+| --- | ---: | ---: |
+| Time to goal | 21.4 s | 21.5 s |
+| Minimum swept pedestrian clearance | 7.80 cm | 6.92 cm |
+
+The executed trajectories differed. The selected candidate first differed at tick 5. The maneuver label first differed at tick 191. The largest robot position difference at a shared tick was 0.373 m. The no-robot pedestrian trajectory matched exactly over the shared interval.
+
+As a diagnostic, the frozen pre-refactor generator evaluated the original tick-zero inputs on the Mac. All its candidate paths and controls matched the refactored Mac run exactly. Those same outputs differed from the Linux archive. This shows that the first numerical difference also occurs with the original code on this machine. The comparison does not establish the cause of every later difference.
+
+This check covered one complete simulation. The workstation and Slurm commands describe how to run all 9,200 cases. The full study and the resulting aggregate figures and tables were not run as release checks.

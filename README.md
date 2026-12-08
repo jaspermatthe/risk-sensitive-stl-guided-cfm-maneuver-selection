@@ -1,6 +1,7 @@
 # Risk-Sensitive Maneuver Selection for Robot Navigation Among Pedestrians
 
-*STL-Guided Flow Matching for Hallway Overtaking*  
+*STL-Guided Flow Matching for Hallway Overtaking*
+
 Jasper Matthé · University of Washington · 2026
 
 A robot follows a slower pedestrian in a narrow hallway. It can stay behind the lead, peek into the oncoming lane, or pass. At each decision, a pretrained conditional flow matching (CFM) model generates candidate motions. Signal temporal logic (STL) guides each motion toward a maneuver. The planner scores the candidates against the same possible pedestrian futures and executes one control interval.
@@ -30,6 +31,8 @@ python -m analysis.trajectory
 ```
 
 Open `outputs/figures/trajectory.pdf`. The default case uses layout 51, seed 1453822083, Follow–Peek–Pass, and CVaR confidence 0.95. The runner prints the path to its compressed episode record. It contains the poses, pedestrian trajectories, maneuver choices, scores, and outcomes.
+
+**Release check.** Layout 51 reached the goal without contact on both Apple silicon and the thesis Linux system. Arrival times were 21.4 s and 21.5 s, respectively. The trajectories differed. [Single-episode comparison](docs/verification.md#outcome-on-apple-silicon)
 
 ## Reproduce the full study
 

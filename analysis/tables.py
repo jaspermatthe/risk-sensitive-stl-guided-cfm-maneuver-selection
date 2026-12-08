@@ -7,7 +7,7 @@ from scripts.compare import compare
 
 import pandas as pd
 from src.episode import _read_record
-from src.study import cases, layouts
+from src.study import cases, layouts, VISIBLE_WEIGHT, HIDDEN_WEIGHT
 from .confidence_sweep import summarize_confidence_sweep
 from .paired_outcomes import measures, paired, METRICS
 
@@ -95,7 +95,10 @@ def tables(output):
     replays.to_csv(out / "replay-checks.csv", index=False)
     all_rows.to_csv(out / "episodes.csv", index=False)
     study = all_rows.loc[~all_rows.replay]
-    baseline = study.query("visible == 20 and hidden == 19.5")
+    standard_weights = (study.visible == VISIBLE_WEIGHT) & (
+        study.hidden == HIDDEN_WEIGHT
+    )
+    baseline = study.loc[standard_weights]
     passing = baseline.query("policy != 'follow_only'")
     sweep = passing.rename(columns={"policy": "planner", "scene": "scene_id"})
     sweep["contact_free"] = sweep.contact_free_arrival
@@ -108,7 +111,7 @@ def tables(output):
     pd.DataFrame(
         [dict(policy=k, **summarize(g)) for k, g in fixed.groupby("policy")]
     ).to_csv(out / "fixed-confidence.csv", index=False)
-    modified = study.query("visible != 20 or hidden != 19.5")
+    modified = study.loc[~standard_weights]
     subset = set(modified.scene)
     if len(subset) != 64:
         raise ValueError("Expected the frozen 64-layout subset.")
@@ -119,7 +122,7 @@ def tables(output):
     for values, group in pd.concat([reference, modified]).groupby(columns):
         keys = dict(zip(columns, values))
         conditions.append(dict(**keys, **summarize(group)))
-        if values[2:] == (20, 19.5):
+        if values[2:] == (VISIBLE_WEIGHT, HIDDEN_WEIGHT):
             continue
         other = reference[
             (reference.policy == values[0]) & (reference.alpha == values[1])

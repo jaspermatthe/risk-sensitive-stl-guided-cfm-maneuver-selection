@@ -12,6 +12,7 @@ import json
 from multiprocessing import get_context
 
 import torch
+from .config import defaults
 from .episode import (
     _baseline,
     _episode_ticks,
@@ -27,7 +28,7 @@ from .study import ROOT, Case, cases
 @lru_cache
 def model(module_name=None):
     parts, _ = component_set(module_name)
-    torch.set_num_threads(1)
+    torch.set_num_threads(defaults()["runtime"]["cpu_threads"])
     return parts.load_generator("cpu")
 
 

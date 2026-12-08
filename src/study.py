@@ -11,9 +11,18 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 import json
-from .config import ROOT, case_settings
+from .config import ROOT, case_settings, defaults
 
-ALPHAS = (0.0, 0.25, 0.5, 0.75, 0.8, 0.85, 0.875, 0.9, 0.925, 0.95)
+ALPHAS = tuple(defaults()["experiment"]["alphas"])
+VISIBLE_WEIGHT = defaults()["risk"]["visible_weight"]
+HIDDEN_WEIGHT = defaults()["risk"]["hidden_weight"]
+SINGLE_TERM_WEIGHTS = ((VISIBLE_WEIGHT, 0.0), (0.0, HIDDEN_WEIGHT))
+WEIGHT_SWEEP = (
+    (VISIBLE_WEIGHT / 2, HIDDEN_WEIGHT),
+    (VISIBLE_WEIGHT * 2, HIDDEN_WEIGHT),
+    (VISIBLE_WEIGHT, HIDDEN_WEIGHT / 2),
+    (VISIBLE_WEIGHT, HIDDEN_WEIGHT * 2),
+)
 
 
 @lru_cache
@@ -26,8 +35,8 @@ class Case:
     scene: int
     policy: str
     alpha: float
-    visible: float = 20.0
-    hidden: float = 19.5
+    visible: float = VISIBLE_WEIGHT
+    hidden: float = HIDDEN_WEIGHT
     replay: bool = False
 
     @property
@@ -70,16 +79,11 @@ def cases():
         for row in csv.DictReader(stream):
             scene = int(row["layout"])
             for alpha in (0.85, 0.95):
-                for visible, hidden in ((20.0, 0.0), (0.0, 19.5)):
+                for visible, hidden in SINGLE_TERM_WEIGHTS:
                     yield Case(scene, "guided", alpha, visible, hidden)
                 if int(row["repeat_controls"]):
                     for policy in ("guided", "no_peek"):
                         yield Case(scene, policy, alpha, replay=True)
             for policy in ("guided", "no_peek"):
-                for visible, hidden in (
-                    (10.0, 19.5),
-                    (40.0, 19.5),
-                    (20.0, 9.75),
-                    (20.0, 39.0),
-                ):
+                for visible, hidden in WEIGHT_SWEEP:
                     yield Case(scene, policy, 0.85, visible, hidden)

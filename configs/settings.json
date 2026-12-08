@@ -9,30 +9,7 @@
     "robot_radius": 0.28,
     "ped_radius": 0.28,
     "goal_x": 24.7,
-    "goal_radius": 0.35,
-    "first_seed": 62107,
-    "lead_range": [
-      2.5200077298980794,
-      2.5200077298980794
-    ],
-    "oncoming_range": [
-      5.8972563959140505,
-      5.8972563959140505
-    ],
-    "oncoming_gaps": [
-      [
-        4.602840306217511,
-        4.602840306217511
-      ],
-      [
-        1.2435235424643554,
-        1.2435235424643554
-      ],
-      [
-        1.2694574839543127,
-        1.2694574839543127
-      ]
-    ]
+    "goal_radius": 0.35
   },
   "motion": {
     "dt": 0.1,
@@ -118,51 +95,31 @@
     "collect_timings": true
   },
   "experiment": {
-    "layouts": [
-      1
-    ],
     "alphas": [
       0.0,
       0.25,
       0.5,
       0.75,
+      0.8,
+      0.85,
+      0.875,
+      0.9,
+      0.925,
       0.95
     ],
-    "directory": "results/confidence_pilot",
     "timeout_factor": 2.2,
     "timeout_extra": 8.0,
     "encounter_radius": 10.0
   },
   "variants": {
     "guided": {
-      "label": "Guided",
-      "peek_enabled": true
-    },
-    "zero_gain": {
-      "label": "Zero gain",
-      "gain": 0.0,
       "peek_enabled": true
     },
     "no_peek": {
-      "label": "No Peek",
+      "peek_enabled": false
+    },
+    "follow_only": {
       "peek_enabled": false
     }
-  },
-  "confidence": {
-    "pilot_seed": 62107,
-    "gallery_seed": 62109,
-    "lead_layout": 7,
-    "first_oncoming": [
-      5.0,
-      8.0
-    ],
-    "short_gap": [
-      1.0,
-      2.0
-    ],
-    "long_gap": [
-      4.0,
-      5.0
-    ]
   }
 }

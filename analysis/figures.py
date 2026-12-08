@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from src.episode import _read_record
-from src.study import Case, layouts
+from src.study import Case, SINGLE_TERM_WEIGHTS, WEIGHT_SWEEP, layouts
 
 LABELS = {
     "guided": "Follow–Peek–Pass",
@@ -145,8 +145,8 @@ def confidence(output, folder):
 def effects(output, folder):
     table = pd.read_csv(output / "tables/risk-effects.csv")
     groups = [
-        [(0.85, 20, 0), (0.85, 0, 19.5), (0.95, 20, 0), (0.95, 0, 19.5)],
-        [(0.85, 10, 19.5), (0.85, 40, 19.5), (0.85, 20, 9.75), (0.85, 20, 39)],
+        [(alpha, v, h) for alpha in (0.85, 0.95) for v, h in SINGLE_TERM_WEIGHTS],
+        [(0.85, v, h) for v, h in WEIGHT_SWEEP],
     ]
     fig, axes = plt.subplots(2, 2, figsize=(8, 4.8), layout="constrained")
     for row, settings in enumerate(groups):

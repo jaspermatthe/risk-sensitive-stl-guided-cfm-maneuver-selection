@@ -2,29 +2,52 @@
 
 from pathlib import Path
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from scripts.compare import compare
 
 import pandas as pd
 from src.episode import _read_record
 from src.study import cases, layouts
-from .defense import summarize_cohort
-from .followup import measures, paired, METRICS
+from .confidence_sweep import summarize_confidence_sweep
+from .paired_outcomes import measures, paired, METRICS
 
 
 def collect(output):
     rows = []
+    replays = []
     for case in cases():
-        path = output / case.key / "episode.json.gz"
+        path = case.record_path(output)
         if not path.exists():
             raise SystemExit(
                 f"Missing {path}. Complete the study before building tables."
             )
         rec = _read_record(path)
+        identity = dict(rec["provenance"]["case"])
+        if "cohort" in identity:
+            group = identity.pop("cohort")
+            identity["replay"] = (
+                group == "followup"
+                and case.policy != "follow_only"
+                and (case.visible, case.hidden) == (20.0, 19.5)
+            )
         if (
-            rec["provenance"]["case"] != asdict(case)
+            identity != asdict(case)
             or rec["seed"] != layouts()[str(case.scene)]["seed"]
         ):
             raise ValueError(f"Episode identity differs at {path}")
+        if case.replay:
+            reference = _read_record(replace(case, replay=False).record_path(output))
+            comparison = compare(rec, reference)
+            replays.append(
+                dict(
+                    layout=case.scene,
+                    policy=case.policy,
+                    alpha=case.alpha,
+                    exact_match=comparison["exact_match"],
+                    first_different_decision=comparison["first_different_decision"],
+                    max_xy_difference_m=comparison["max_xy_difference_m"],
+                )
+            )
         first_pass = next(
             (d["tick"] for d in rec["decisions"] if d["mode"] == "pass"), None
         )
@@ -38,7 +61,7 @@ def collect(output):
                 first_pass_s=None if first_pass is None else dt * first_pass,
             )
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows), pd.DataFrame(replays)
 
 
 def summarize(group):
@@ -68,32 +91,28 @@ def by_layout(frame):
 def tables(output):
     out = output / "tables"
     out.mkdir(parents=True, exist_ok=True)
-    all_rows = collect(output)
+    all_rows, replays = collect(output)
+    replays.to_csv(out / "replay-checks.csv", index=False)
     all_rows.to_csv(out / "episodes.csv", index=False)
-    original = all_rows.query("cohort == 'defense'").rename(
-        columns={"policy": "planner", "scene": "scene_id"}
-    )
-    original["contact_free"] = original.contact_free_arrival
-    original["passed"] = original.recorded_merge
-    summary, intervals = summarize_cohort(original)
+    study = all_rows.loc[~all_rows.replay]
+    baseline = study.query("visible == 20 and hidden == 19.5")
+    passing = baseline.query("policy != 'follow_only'")
+    sweep = passing.rename(columns={"policy": "planner", "scene": "scene_id"})
+    sweep["contact_free"] = sweep.contact_free_arrival
+    sweep["passed"] = sweep.recorded_merge
+    summary, intervals = summarize_confidence_sweep(sweep)
     summary.to_csv(out / "confidence-summary.csv", index=False)
     intervals.to_csv(out / "confidence-pairs.csv", index=False)
 
-    original = all_rows.query("cohort == 'defense'")
-    follow = all_rows.query("cohort == 'followup' and policy == 'follow_only'")
-    fixed = pd.concat([original.query("alpha == 0.85"), follow])
+    fixed = baseline.query("alpha == 0.85")
     pd.DataFrame(
         [dict(policy=k, **summarize(g)) for k, g in fixed.groupby("policy")]
     ).to_csv(out / "fixed-confidence.csv", index=False)
-    modified = all_rows.query(
-        "cohort == 'followup' and (visible != 20 or hidden != 19.5)"
-    )
+    modified = study.query("visible != 20 or hidden != 19.5")
     subset = set(modified.scene)
     if len(subset) != 64:
         raise ValueError("Expected the frozen 64-layout subset.")
-    reference = original[
-        original.scene.isin(subset) & original.alpha.isin([0.85, 0.95])
-    ]
+    reference = passing[passing.scene.isin(subset) & passing.alpha.isin([0.85, 0.95])]
     columns = ["policy", "alpha", "visible", "hidden"]
     conditions = []
     effects = []

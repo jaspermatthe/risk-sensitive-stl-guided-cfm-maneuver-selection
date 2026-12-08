@@ -23,7 +23,7 @@ def maneuver_formula(
     lane_first_tick=1,
     peek_rear_gap=None,
 ):
-    """Build the STLCG++ robustness function for Follow, Peek, or Pass B.
+    """Build the STLCG++ robustness function for Follow, Peek, or Pass.
 
     The gap clauses start at tick one. The lane clause starts at the
     supplied tick and is omitted when that tick is beyond the horizon.
@@ -107,9 +107,7 @@ def maneuver_formula(
     return robustness
 
 
-def pass_b_guidance(
-    rho, path, home_y, *, lane_weight, clearance_weight, guidance_margin
-):
+def pass_guidance(rho, path, home_y, *, lane_weight, clearance_weight, guidance_margin):
     """Favor the home lane and penalize a shortfall in smooth lead clearance."""
     lane_error = (path[:, 1:, 1] - home_y).abs().mean(dim=-1)
     clearance = (rho - guidance_margin).clamp(max=0.0)

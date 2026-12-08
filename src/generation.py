@@ -6,7 +6,7 @@ import numpy as np
 from .guidance import (
     MODES,
     maneuver_formula,
-    pass_b_guidance,
+    pass_guidance,
     wall_formula,
     progress_formula,
 )
@@ -101,99 +101,20 @@ def sample_candidates(
     history,
     lead_xy,
     seed,
+    config,
     *,
-    dt,
-    goal_x,
-    goal_radius,
-    draws,
-    flow_steps,
-    speed_limit,
-    turn_limit,
-    lookahead,
-    follow_y,
-    peek_y,
-    follow_lane_tolerance,
-    peek_lane_tolerance,
-    follow_rear_gap,
-    follow_rear_gap_tolerance,
-    pass_lead_distance,
-    pass_b_lane_weight,
-    pass_b_clearance_weight,
-    pass_b_guidance_margin,
-    hallway_width,
-    robot_radius,
-    wall_clearance,
-    wall_guidance_weight,
-    progress_ticks,
-    progress_distance,
-    progress_guidance_weight,
-    gain=125.0,
-    temperature=60.0,
     step_count=None,
     timings=None,
     modes=None,
-    flow_exponent=1.6,
-    lane_entry_seconds=0.0,
     mode_elapsed_ticks=None,
-    peek_rear_gap=None,
     guidance_rule=maneuver_formula,
 ):
-    """Sample Follow, Peek, and Pass paths with the frozen CFM and STLCG++.
+    """Generate candidate paths from the same noise draw for each eligible maneuver.
 
-    The CFM turns noise into a sequence of requested robot velocities.
-    Flow time runs from 0 (initial noise) to 1 (finished sequence). The
-    unicycle uses the physical time step dt to turn velocities into poses.
-
-    1. Build one STL formula for each maneuver from the lead's track.
-    2. Share each noise draw across maneuvers. Prepare the executed velocity
-       history and the goal in the model's coordinates.
-    3. At each flow step, ask the CFM how to update the future velocities.
-       If guidance is enabled, roll out its predicted end result. Use the
-       smooth STL score gradient to adjust the update for each maneuver.
-    4. Roll out the finished velocities. Evaluate exact STL robustness and
-       return the candidates in Follow, Peek, Pass order.
-
-    Args:
-        model: Frozen CFM that evaluates the velocity field.
-        scale: Released scale for converting model units to physical units.
-        pose: Current robot pose [3] in m, m, rad.
-        history: Executed world-frame velocities [K, 2] in m/s, oldest first.
-        lead_xy: Lead positions [H+1,2] in m, or None for open-lane Follow.
-        seed: Integer seed for the shared initial noise.
-        dt: Physical time step in seconds.
-        goal_x, goal_radius: Goal x and radius in m. The goal lies on the Follow lane.
-        draws: Number of candidates per maneuver.
-        flow_steps: Number of Euler updates between flow times 0 and 1.
-        speed_limit, turn_limit, lookahead: Unicycle limits in m/s, rad/s, and m.
-        follow_y, peek_y: Lateral targets in m.
-        follow_lane_tolerance, peek_lane_tolerance: Allowed lateral errors in m.
-        follow_rear_gap, follow_rear_gap_tolerance: Follow rear-gap target and shared tolerance in m.
-        peek_rear_gap: Peek rear-gap target in m. Defaults to the Follow target.
-        pass_lead_distance: Minimum center-to-center lead distance in m.
-        pass_b_lane_weight, pass_b_clearance_weight: Pass B guidance weights.
-        pass_b_guidance_margin: Buffer for smooth guidance in m.
-        hallway_width, robot_radius, wall_clearance: Distances in m.
-        wall_guidance_weight: Weight of the common wall shortfall during guidance.
-        progress_ticks, progress_distance, progress_guidance_weight: Early progress settings.
-        gain: Multiplier for the STL gradient. Use zero for unguided sampling.
-        temperature: Inverse temperature for smooth STL robustness.
-        step_count: Number of future ticks for open-lane Follow.
-        timings: Optional dict to receive synchronized CFM and STL times in ms.
-        modes: Eligible maneuvers in candidate order. By default, use all modes with a lead.
-        flow_exponent: Exponent for the flow time grid.
-        lane_entry_seconds: Time to enter the Follow or Peek lane.
-        mode_elapsed_ticks: Executed ticks in the current maneuver, keyed by mode.
-
-    Returns:
-        A list ordered by the supplied maneuvers, then by one-based draw number. Each
-        record contains mode, draw, path [H+1, 3] in m, m, rad, controls
-        [H, 2] in m/s and rad/s, and exact robustness rho. Paths and controls
-        are NumPy arrays.
-
-    References:
-        Mizuta and Leung (2026).
-        Kapoor et al. (2025), §III.
-
+    config holds the motion limits, CFM integration settings, and STL parameters.
+    lead_xy contains the predicted lead positions in meters. For an open lane,
+    pass None and set step_count to the number of future control intervals.
+    Each candidate contains its maneuver, draw, poses, controls and robustness.
     """
     # ── 1. Prepare the inputs and build the maneuver formulas ───────
     parameter = next(model.parameters())
@@ -223,39 +144,42 @@ def sample_candidates(
         or any(mode not in available for mode in modes)
     ):
         raise ValueError("Supply distinct maneuvers available for this lead track.")
-    if draws < 1 or flow_steps < 1:
+    if config.draws < 1 or config.flow_steps < 1:
         raise ValueError("Use at least one draw and one flow step.")
 
     mode_elapsed_ticks = mode_elapsed_ticks or {}
-    entry_ticks = round(lane_entry_seconds / dt)
+    entry_ticks = round(config.lane_entry_seconds / config.dt)
     formulas = [
         guidance_rule(
             mode,
             lead_xy,
-            follow_y=follow_y,
-            peek_y=peek_y,
-            follow_lane_tolerance=follow_lane_tolerance,
-            peek_lane_tolerance=peek_lane_tolerance,
-            follow_rear_gap=follow_rear_gap,
-            pass_lead_distance=pass_lead_distance,
-            follow_rear_gap_tolerance=follow_rear_gap_tolerance,
-            peek_rear_gap=peek_rear_gap,
-            temperature=temperature,
+            follow_y=config.home_y,
+            peek_y=config.peek_y,
+            follow_lane_tolerance=config.follow_lane_tolerance,
+            peek_lane_tolerance=config.peek_lane_tolerance,
+            follow_rear_gap=config.follow_rear_gap,
+            pass_lead_distance=config.pass_lead_distance,
+            follow_rear_gap_tolerance=config.follow_rear_gap_tolerance,
+            peek_rear_gap=config.peek_rear_gap,
+            temperature=config.temperature,
             step_count=step_count,
             lane_first_tick=max(1, entry_ticks - mode_elapsed_ticks.get(mode, 0)),
         )
         for mode in modes
     ]
     walls = wall_formula(
-        future_ticks, hallway_width, robot_radius + wall_clearance, temperature
+        future_ticks,
+        config.width,
+        config.robot_radius + config.wall_clearance,
+        config.temperature,
     )
     progress = progress_formula(
         future_ticks,
-        (goal_x, follow_y),
-        goal_radius,
-        progress_ticks,
-        progress_distance,
-        temperature,
+        (config.goal_x, config.home_y),
+        config.goal_radius,
+        config.progress_ticks,
+        config.progress_distance,
+        config.temperature,
     )
 
     # ── 2. Prepare shared noise, executed history, and goal ───────────
@@ -264,7 +188,9 @@ def sample_candidates(
     noise_start = perf_counter() if timings is not None else None
     history_ticks = len(history)
     generator = torch.Generator(device="cpu").manual_seed(seed)
-    noise = torch.randn(draws, 2, history_ticks + future_ticks, generator=generator)
+    noise = torch.randn(
+        config.draws, 2, history_ticks + future_ticks, generator=generator
+    )
     # Keep the future slice. The executed velocities fill the history slice.
     if timings is not None:
         transfer_start = perf_counter()
@@ -274,21 +200,24 @@ def sample_candidates(
         _synchronize_device(parameter.device)
         timings["noise_transfer_ms"] = 1000 * (perf_counter() - transfer_start)
     # The unguided field has no mode input. Compute each shared draw once.
-    if gain != 0:
+    if config.gain != 0:
         future = future.repeat(len(modes), 1, 1)
     history_prefix = (history.T / scale).expand(len(future), -1, -1)
 
     # Subtract the displacement covered by the history from the current position.
     # The model takes that earlier position as zero and the goal as an offset from it.
-    origin = pose[:2] - dt * history.sum(dim=0)
-    goal = ((pose.new_tensor([goal_x, follow_y]) - origin) / scale).expand(
+    origin = pose[:2] - config.dt * history.sum(dim=0)
+    goal = ((pose.new_tensor([config.goal_x, config.home_y]) - origin) / scale).expand(
         len(future), -1
     )
     start = torch.zeros_like(goal)
 
     # ── 3. Refine the requested future velocities ──────────────────────
     # The study uses smaller steps as the flow approaches time 1.
-    times = 1.0 - (1.0 - np.linspace(0.0, 1.0, flow_steps + 1)) ** flow_exponent
+    times = (
+        1.0
+        - (1.0 - np.linspace(0.0, 1.0, config.flow_steps + 1)) ** config.flow_exponent
+    )
     cfm_seconds = stl_seconds = 0.0
     for tau, next_tau in zip(times[:-1], times[1:]):
         if timings is not None:
@@ -306,7 +235,7 @@ def sample_candidates(
             stage_end = perf_counter()
             cfm_seconds += stage_end - stage_start
 
-        if gain != 0:
+        if config.gain != 0:
             with torch.enable_grad():
                 # Estimate the final velocity sequence by applying the current
                 # CFM field for the remaining flow time (1 - tau). Treat this
@@ -318,34 +247,39 @@ def sample_candidates(
                 # score through the rollout with respect to the endpoint velocities.
                 velocity = endpoint.transpose(1, 2) * scale
                 paths, _ = rollout_unicycle(
-                    velocity, pose, dt, speed_limit, turn_limit, lookahead
+                    velocity,
+                    pose,
+                    config.dt,
+                    config.speed_limit,
+                    config.turn_limit,
+                    config.lookahead,
                 )
                 # Evaluate each batch of draws with its own maneuver formula.
                 guidance = []
                 for mode, formula, path in zip(
-                    modes, formulas, paths.split(draws), strict=True
+                    modes, formulas, paths.split(config.draws), strict=True
                 ):
                     rho = formula(path)
                     if mode == "pass":
-                        rho = pass_b_guidance(
+                        rho = pass_guidance(
                             rho,
                             path,
-                            follow_y,
-                            lane_weight=pass_b_lane_weight,
-                            clearance_weight=pass_b_clearance_weight,
-                            guidance_margin=pass_b_guidance_margin,
+                            config.home_y,
+                            lane_weight=config.pass_lane_weight,
+                            clearance_weight=config.pass_clearance_weight,
+                            guidance_margin=config.pass_guidance_margin,
                         )
                     guidance.append(rho.sum())
                 wall_shortfall = walls(paths).clamp(max=0.0)
                 progress_shortfall = progress(paths).clamp(max=0.0)
                 score = (
                     sum(guidance)
-                    + wall_guidance_weight * wall_shortfall.sum()
-                    + progress_guidance_weight * progress_shortfall.sum()
+                    + config.wall_guidance_weight * wall_shortfall.sum()
+                    + config.progress_guidance_weight * progress_shortfall.sum()
                 )
                 (gradient,) = torch.autograd.grad(score, endpoint)
             # Add the raw gradient in model coordinates. Do not normalize its norm.
-            future_field = future_field + gain * gradient
+            future_field = future_field + config.gain * gradient
             if timings is not None:
                 _synchronize_device(parameter.device)
                 stl_seconds += perf_counter() - stage_end
@@ -361,16 +295,21 @@ def sample_candidates(
         # Evaluate exact STL robustness on the final paths, then copy the results to the CPU.
         velocity = future.transpose(1, 2) * scale
         paths, controls = rollout_unicycle(
-            velocity, pose, dt, speed_limit, turn_limit, lookahead
+            velocity,
+            pose,
+            config.dt,
+            config.speed_limit,
+            config.turn_limit,
+            config.lookahead,
         )
-        if gain == 0:
+        if config.gain == 0:
             paths = paths.repeat(len(modes), 1, 1)
             controls = controls.repeat(len(modes), 1, 1)
         mode_scores = torch.cat(
             [
                 formula(paths_for_mode, approx_method="true")
                 for formula, paths_for_mode in zip(
-                    formulas, paths.split(draws), strict=True
+                    formulas, paths.split(config.draws), strict=True
                 )
             ]
         )
@@ -390,8 +329,8 @@ def sample_candidates(
     # The batch holds all draws for one mode before the next mode.
     candidates = []
     for mode_index, mode in enumerate(modes):
-        for draw_index in range(draws):
-            index = mode_index * draws + draw_index
+        for draw_index in range(config.draws):
+            index = mode_index * config.draws + draw_index
             mode_rho, wall_rho, progress_rho = (row[index] for row in robustness)
             candidates.append(
                 dict(

@@ -1,70 +1,45 @@
-"""Extract component settings from the thesis configuration."""
+"""Resolve the JSON settings for a specific layout, policy, and risk comparison."""
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
-def parameters(c, *names):
-    """Copy named settings for a planner call."""
-    return {name: getattr(c, name) for name in names}
-
-
-def sample_settings(c):
-    """Return the shared model, unicycle, and maneuver settings."""
-    return dict(
-        parameters(
-            c,
-            "dt",
-            "goal_x",
-            "goal_radius",
-            "draws",
-            "flow_steps",
-            "speed_limit",
-            "turn_limit",
-            "lookahead",
-            "peek_y",
-            "follow_lane_tolerance",
-            "peek_lane_tolerance",
-            "follow_rear_gap",
-            "peek_rear_gap",
-            "follow_rear_gap_tolerance",
-            "lane_entry_seconds",
-            "pass_lead_distance",
-            "pass_b_lane_weight",
-            "pass_b_clearance_weight",
-            "pass_b_guidance_margin",
-            "wall_clearance",
-            "wall_guidance_weight",
-            "progress_ticks",
-            "progress_distance",
-            "progress_guidance_weight",
-            "gain",
-            "temperature",
-            "flow_exponent",
-        ),
-        follow_y=c.home_y,
-        hallway_width=c.width,
-        robot_radius=c.robot_radius,
+def case_settings(case, layout):
+    sections = json.loads((ROOT / "configs/settings.json").read_text())
+    sections["scene"].update(
+        first_seed=layout["seed"],
+        lead_range=[layout["lead_x"]] * 2,
+        oncoming_range=[layout["oncoming_x"][0]] * 2,
+        oncoming_gaps=[[g, g] for g in layout["gaps"]],
+    )
+    sections["confidence"]["sampled_layout"] = layout
+    sections["risk"].update(visible_weight=case.visible, hidden_weight=case.hidden)
+    variants = dict(sections["variants"], follow_only={"peek_enabled": False})
+    values = {
+        k: v
+        for group, fields in sections.items()
+        if group != "variants"
+        for k, v in fields.items()
+    }
+    values.setdefault("peek_rear_gap", values["follow_rear_gap"])
+    values.update(variants[case.policy])
+    return SimpleNamespace(
+        **values, sections=sections, policy=case.policy, alpha=case.alpha
     )
 
 
 def forecast_settings(c):
-    return parameters(
-        c,
-        "futures",
-        "horizon",
-        "dt",
-        "visible_std",
-        "hidden_probability",
-        "hidden_speed",
-    )
-
-
-def score_settings(c):
-    return parameters(
-        c,
-        "robot_radius",
-        "ped_radius",
-        "goal_x",
-        "risk_clearance",
-        "visible_weight",
-        "hidden_weight",
-        "progress_weight",
-    )
+    return {
+        key: getattr(c, key)
+        for key in (
+            "futures",
+            "horizon",
+            "dt",
+            "visible_std",
+            "hidden_probability",
+            "hidden_speed",
+        )
+    }

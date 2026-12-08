@@ -45,6 +45,6 @@ if __name__ == "__main__":
     parser.add_argument("--episode", type=Path)
     args = parser.parse_args()
     plot(
-        args.episode or args.output / Case(51, "guided", 0.95).key / "episode.json.gz",
+        args.episode or Case(51, "guided", 0.95).record_path(args.output),
         args.output / "figures",
     )

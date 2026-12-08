@@ -11,7 +11,7 @@ import rvo2
 import torch
 
 
-def load_cfm(device="auto"):
+def load_cfm(device="cpu"):
     """Load the frozen velocity model and its physical scale (Mizuta & Leung, 2026)."""
     root = Path(__file__).resolve().parents[1] / "assets"
     manifest = json.loads((root / "sources.json").read_text())
@@ -25,14 +25,6 @@ def load_cfm(device="auto"):
         )
     if vars(checkpoint["args"]) != args:
         raise ValueError("The checkpoint and model arguments differ.")
-    if device == "auto":
-        device = (
-            "cuda"
-            if torch.cuda.is_available()
-            else "mps"
-            if torch.backends.mps.is_available()
-            else "cpu"
-        )
     from assets.upstream.transformer import TransformerModel
 
     model = TransformerModel()

@@ -1,4 +1,4 @@
-"""Original matched bootstrap, ordered by confidence and metric."""
+"""Summarize the two passing policies with a paired bootstrap, ordered by confidence and metric."""
 
 import numpy as np
 import pandas as pd
@@ -16,7 +16,7 @@ METRICS = {
 }
 
 
-def summarize_cohort(runs):
+def summarize_confidence_sweep(runs):
     summary, effects = [], []
     rng = np.random.default_rng(62110)
     for alpha, group in runs.groupby("alpha"):

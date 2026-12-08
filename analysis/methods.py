@@ -10,7 +10,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src.config import forecast_settings, sample_settings
+from copy import copy
+from src.config import forecast_settings
 from src.episode import _read_record, _walk
 from src.forecast import forecast_futures
 from src.generation import sample_candidates
@@ -27,9 +28,7 @@ def illustration(scene, alpha, ticks):
     # The methods illustrations use one draw in the closed-loop controller.
     c.draws = 1
     network, scale = model()
-    seed, poses, people, decisions = _walk(
-        network, scale, 1, alpha, c, "guided", ticks, Components()
-    )
+    seed, poses, people, decisions = _walk(network, scale, 1, c, ticks, Components())
     return c, seed, poses, people, decisions
 
 
@@ -39,7 +38,7 @@ def render(output):
     tables = output / "tables"
     tables.mkdir(parents=True, exist_ok=True)
     case = Case(3, "guided", 0.925)
-    record = _read_record(output / case.key / "episode.json.gz")
+    record = _read_record(case.record_path(output))
     scores = pd.DataFrame(record["decisions"][1]["scores"])
     scores.loc[scores.groupby("mode").J.idxmin()].to_csv(
         tables / "worked-scores.csv", index=False
@@ -64,8 +63,9 @@ def render(output):
     ax.plot(t, median)
     ax.set(title="Forecast", xlabel="Future time (s)", ylabel="Walker x (m)")
     network, scale = model()
-    settings = sample_settings(c)
-    settings.update(draws=3, gain=0.0)
+    settings = copy(c)
+    settings.draws = 3
+    settings.gain = 0.0
     raw = sample_candidates(
         network,
         scale,
@@ -74,7 +74,7 @@ def render(output):
         d["lead_xy"],
         d["seed"],
         modes=("follow",),
-        **settings,
+        config=settings,
     )
     ax = axes[1, 0]
     for r in raw:
@@ -91,7 +91,7 @@ def render(output):
         np.zeros((c.history_ticks, 2)),
         lead,
         2,
-        **sample_settings(c),
+        config=c,
     )
     ax = axes[1, 1]
     for r in guided:

@@ -1,4 +1,4 @@
-"""Episode measurements and the follow-up bootstrap stratified by gap pattern."""
+"""Measure episode outcomes and bootstrap paired risk contrasts within each gap pattern."""
 
 from collections import defaultdict
 import json

@@ -1,4 +1,4 @@
-"""Regenerate the fixed-draw and prescribed-switch examples independently of the cohort."""
+"""Regenerate the fixed-draw and prescribed-switch examples."""
 
 import argparse
 from pathlib import Path
@@ -9,7 +9,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from src.config import sample_settings
 from src.generation import sample_candidates
 from src.study import Case
 from src.run import model
@@ -36,7 +35,7 @@ def examples(output):
             np.zeros((c.history_ticks, 2)),
             lead,
             2,
-            **sample_settings(c),
+            config=c,
         )
         for col, item in enumerate(r for r in candidates if r["draw"] == 1):
             ax = axes[row, col]
@@ -69,7 +68,7 @@ def examples(output):
             lead[split:],
             2,
             modes=(target,),
-            **sample_settings(c),
+            config=c,
         )
         selected = next(r for r in candidates if r["draw"] == draw)
         lateral = np.r_[np.full(split, y0), selected["path"][:, 1]]

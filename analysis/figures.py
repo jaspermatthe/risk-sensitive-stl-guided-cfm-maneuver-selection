@@ -37,8 +37,7 @@ def snapshot(ax, poses, people, tick, xlim):
 
 
 def tracks(output, scene, alpha, policy):
-    cohort = "followup" if policy == "follow_only" else "defense"
-    path = output / Case(scene, policy, alpha, cohort=cohort).key / "episode.json.gz"
+    path = Case(scene, policy, alpha).record_path(output)
     record = _read_record(path)
     return np.asarray(record["poses"]), np.asarray(record["people"])
 

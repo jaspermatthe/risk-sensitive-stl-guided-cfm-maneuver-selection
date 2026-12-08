@@ -6,7 +6,6 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import perf_counter
 import numpy as np
-from .config import forecast_settings, parameters, sample_settings, score_settings
 from .guidance import side_wall_distance
 from .planner import controller_step
 from .scene import Crowd, observe, starting_positions, swept_distance
@@ -59,41 +58,13 @@ def _baseline(directory, layout, c):
     return positions
 
 
-def _controller_settings(c, variant):
-    settings = sample_settings(c)
-    settings.update(forecast_settings(c))
-    settings.update(score_settings(c))
-    settings.update(
-        parameters(
-            c,
-            "sensor_range",
-            "lead_lane_tolerance",
-            "min_lead_speed",
-            "open_lane_fraction",
-            "tie_order",
-            "collect_timings",
-        )
-    )
-    settings.update(hallway_length=c.length, pass_gap=c.pass_gap)
-    settings.update(
-        {
-            key: value
-            for key, value in c.variants[variant].items()
-            if key in ("gain", "peek_enabled")
-        }
-    )
-    settings["follow_only"] = variant == "follow_only"
-    return settings
-
-
-def _walk(model, scale, layout, alpha, c, variant, ticks, components):
+def _walk(model, scale, layout, c, ticks, components):
     starts, seed = starting_positions(layout, c)
     robot = np.array([c.robot_start, c.home_y, np.deg2rad(c.robot_heading_deg)])
     goal = np.array([c.goal_x, c.home_y])
     crowd = Crowd(starts, seed, c)
     velocity_history = np.zeros((c.history_ticks, 2))
     sensed_history, memory = {}, {}
-    settings = _controller_settings(c, variant)
     poses, people, decisions = [robot], [starts], []
     for tick in range(ticks):
         if np.linalg.norm(robot[:2] - goal) <= c.goal_radius:
@@ -108,11 +79,9 @@ def _walk(model, scale, layout, alpha, c, variant, ticks, components):
             velocity_history,
             observation,
             memory,
-            seed,
             tick,
-            alpha,
+            c,
             components=components,
-            **settings,
         )
         velocity_history = memory["history"]
         next_people = crowd.step(

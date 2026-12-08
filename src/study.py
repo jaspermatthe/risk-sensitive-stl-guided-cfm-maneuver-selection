@@ -1,13 +1,18 @@
-"""Define the matched layouts and the two published cohorts."""
+"""Compare maneuver policies and clearance risk on the same pedestrian encounters.
+
+Each layout fixes the starting positions, gap pattern, and random seed.
+Reusing it across policies and confidence levels pairs their outcomes by layout.
+The risk-weight experiments use 64 of these layouts. Repeat selected default
+cases separately to check reproducibility without counting them twice.
+"""
 
 import csv
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 import json
-from types import SimpleNamespace
+from .config import ROOT, case_settings
 
-ROOT = Path(__file__).resolve().parents[1]
 ALPHAS = (0.0, 0.25, 0.5, 0.75, 0.8, 0.85, 0.875, 0.9, 0.925, 0.95)
 
 
@@ -23,32 +28,35 @@ class Case:
     alpha: float
     visible: float = 20.0
     hidden: float = 19.5
-    cohort: str = "defense"
+    replay: bool = False
 
     @property
     def key(self):
-        return f"{self.cohort}/{self.scene:03d}/{self.policy}/a{self.alpha:g}-v{self.visible:g}-h{self.hidden:g}"
+        folder = "replays" if self.replay else "episodes"
+        return f"{folder}/{self.scene:03d}/{self.policy}/a{self.alpha:g}-v{self.visible:g}-h{self.hidden:g}"
+
+    def record_path(self, output):
+        """Read a case from the current layout or the first release's directory layout."""
+        path = output / self.key / "episode.json.gz"
+        if path.exists():
+            return path
+        legacy = (
+            "followup"
+            if self.replay
+            or self.policy == "follow_only"
+            or (self.visible, self.hidden) != (20.0, 19.5)
+            else "defense"
+        )
+        older = (
+            output
+            / legacy
+            / Path(self.key).relative_to(Path(self.key).parts[0])
+            / "episode.json.gz"
+        )
+        return older if older.is_file() else path
 
     def settings(self):
-        sections = json.loads((ROOT / "configs/settings.json").read_text())
-        layout = layouts()[str(self.scene)]
-        sections["scene"].update(
-            first_seed=layout["seed"],
-            lead_range=[layout["lead_x"]] * 2,
-            oncoming_range=[layout["oncoming_x"][0]] * 2,
-            oncoming_gaps=[[g, g] for g in layout["gaps"]],
-        )
-        sections["confidence"]["sampled_layout"] = layout
-        sections["risk"].update(visible_weight=self.visible, hidden_weight=self.hidden)
-        variants = dict(sections["variants"], follow_only={"peek_enabled": False})
-        values = {
-            k: v
-            for group, fields in sections.items()
-            if group != "variants"
-            for k, v in fields.items()
-        }
-        values.setdefault("peek_rear_gap", values["follow_rear_gap"])
-        return SimpleNamespace(**values, sections=sections, variants=variants)
+        return case_settings(self, layouts()[str(self.scene)])
 
 
 def cases():
@@ -56,13 +64,22 @@ def cases():
         for policy in ("guided", "no_peek"):
             for alpha in ALPHAS:
                 yield Case(scene, policy, alpha)
-    with (ROOT / "configs/followup.csv").open(newline="") as stream:
+        yield Case(scene, "follow_only", 0.85)
+
+    with (ROOT / "configs/risk_layouts.csv").open(newline="") as stream:
         for row in csv.DictReader(stream):
-            yield Case(
-                int(row["scene_id"]),
-                row["planner"],
-                float(row["alpha"]),
-                float(row["visible_weight"]),
-                float(row["hidden_weight"]),
-                "followup",
-            )
+            scene = int(row["layout"])
+            for alpha in (0.85, 0.95):
+                for visible, hidden in ((20.0, 0.0), (0.0, 19.5)):
+                    yield Case(scene, "guided", alpha, visible, hidden)
+                if int(row["repeat_controls"]):
+                    for policy in ("guided", "no_peek"):
+                        yield Case(scene, policy, alpha, replay=True)
+            for policy in ("guided", "no_peek"):
+                for visible, hidden in (
+                    (10.0, 19.5),
+                    (40.0, 19.5),
+                    (20.0, 9.75),
+                    (20.0, 39.0),
+                ):
+                    yield Case(scene, policy, 0.85, visible, hidden)

@@ -1,4 +1,4 @@
-"""Run a single thesis case or a deterministic partition of the full study."""
+"""Run one hallway encounter or the full CPU study."""
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -91,9 +91,7 @@ def simulate(case, output, module_name=None):
         network,
         scale,
         1,
-        case.alpha,
         settings,
-        case.policy,
         _episode_ticks(settings),
         parts,
     )
@@ -126,10 +124,6 @@ def main():
     )
     parser.add_argument("--alpha", type=float, default=0.95)
     parser.add_argument("--workers", type=int, default=1)
-    parser.add_argument(
-        "--shard", type=int, default=0, help="Zero-based partition index."
-    )
-    parser.add_argument("--shards", type=int, default=1)
     parser.add_argument("--output", type=Path, default=Path("outputs"))
     parser.add_argument(
         "--list",
@@ -142,16 +136,13 @@ def main():
         help="Import build_components() from this Python module.",
     )
     args = parser.parse_args()
-    if not 0 <= args.alpha < 1 or args.workers < 1 or not 0 <= args.shard < args.shards:
-        parser.error("Check the confidence, worker count, and partition index.")
+    if not 0 <= args.alpha < 1 or args.workers < 1:
+        parser.error("Set confidence in [0, 1) and use at least one worker.")
     if args.scope == "one":
         case = Case(args.layout, args.policy, args.alpha)
-        if args.policy == "follow_only":
-            case = Case(args.layout, args.policy, args.alpha, cohort="followup")
         selected = [case]
     else:
         selected = list(cases())
-    selected = selected[args.shard :: args.shards]
     if args.list:
         print("\n".join(c.key for c in selected))
         return

@@ -6,19 +6,12 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import perf_counter
 import numpy as np
-import torch
 from .config import forecast_settings, parameters, sample_settings, score_settings
 from .guidance import side_wall_distance
 from .planner import controller_step
-from .scene import Crowd, load_cfm, observe, starting_positions, swept_distance
+from .scene import Crowd, observe, starting_positions, swept_distance
 
 COLORS = ("follow", "peek", "pass")
-
-
-def load_model(c):
-    """Load the checkpoint once and apply the configured CPU thread count."""
-    torch.set_num_threads(c.cpu_threads)
-    return load_cfm(c.device)
 
 
 def _json_array(value):

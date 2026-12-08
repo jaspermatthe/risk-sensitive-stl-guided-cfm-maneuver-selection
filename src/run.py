@@ -19,15 +19,16 @@ from .episode import (
     _read_record,
     _walk,
     _write_record,
-    load_model,
 )
 from .planner import Components
 from .study import ROOT, Case, cases
 
 
 @lru_cache
-def model():
-    return load_model(Case(51, "guided", 0.95).settings())
+def model(module_name=None):
+    parts, _ = component_set(module_name)
+    torch.set_num_threads(1)
+    return parts.load_generator("cpu")
 
 
 @lru_cache
@@ -72,7 +73,7 @@ def simulate(case, output, module_name=None):
                 f"Settings or source changed. Choose a fresh output directory for {path}."
             )
         return path
-    network, scale = model()
+    network, scale = model(module_name)
     # The number 1 indexes the single explicit layout inside this case.
     # Independent views of one layout share its no-robot reference trajectory.
     baseline_inputs = {

@@ -8,12 +8,15 @@ import torch
 from .forecast import forecast_futures
 from .generation import MODES, TIE_ORDER, _synchronize_device, sample_candidates
 from .guidance import maneuver_formula, progress_margin, side_wall_distance
-from .scene import occluded, stream_seed
+from .scene import load_cfm, occluded, stream_seed
 from .scoring import score_candidates
 
 
 @dataclass(frozen=True)
 class Components:
+    """Functions used by a worker; override only the part under study."""
+
+    load_generator: Callable = load_cfm
     forecast: Callable = forecast_futures
     generate: Callable = sample_candidates
     guide: Callable = maneuver_formula

@@ -63,7 +63,6 @@ Each layout fixes the initial pedestrian positions and the random seed. Comparin
 | How does risk sensitivity change the decision to pass? | Run Follow–Pass and Follow–Peek–Pass at ten CVaR confidence levels on the same 400 layouts (8,000 episodes). Compare contact-free arrivals, completed merges, travel time, clearance, and pedestrian deviation. |
 | What does overtaking gain over following the lead? | Run Follow-only on all 400 layouts. Compare it with the two passing policies at confidence 0.85, reusing their episodes from the confidence sweep. |
 | Which clearance penalty influences the decision? | On 64 layouts, remove either the visible or hidden pedestrian risk term from Follow–Peek–Pass at two confidence levels (256 episodes). Then halve or double each weight separately for both passing policies at confidence 0.85 (512 episodes). Compare each change with the original weights on the same layouts. |
-| Can the runner repeat a decision sequence? | Repeat both passing policies at two confidence levels on eight selected layouts (32 replays). Compare the rerun with its corresponding episode. Each layout contributes only once to the policy and risk comparisons. |
 
 The Follow-only and risk comparisons add 1,168 episodes. Use `python -m src.run all --list` to inspect all 9,200 case IDs. Tables go to `outputs/tables/` and figures to `outputs/figures/`.
 

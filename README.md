@@ -8,6 +8,8 @@ A robot follows a slower pedestrian in a narrow hallway. It can stay behind the 
 
 This repository contains the simulation, frozen experiment design, and analysis for the thesis. It also exposes the four replaceable planner components described in Contribution 3.
 
+[Thesis defense slides (PDF, 2 MB)](presentation/defense-slides.pdf)
+
 ## Install
 
 Use Python 3.10, Git, and a C++ compiler. On macOS, install the Xcode Command Line Tools. On Linux, install your distribution’s C++ build tools and Python development headers. The commands below use a virtual environment on Apple silicon or Linux.

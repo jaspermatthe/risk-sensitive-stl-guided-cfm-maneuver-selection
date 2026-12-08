@@ -1,0 +1,20 @@
+{
+  "upstream_commit": "837083ecf5743d1f60d56929170d01c3246685a3",
+  "files": {
+    "args.json": {
+      "source": "https://drive.google.com/open?id=1Edl4naURHgaYz0tqjmhbnxHwdTSGHU18",
+      "sha256": "8a9646477e05faa6b8af4011df48dc4f3ebfd78a6885f9aecfc086bc22686f70",
+      "bytes": 1149
+    },
+    "checkpoint.pth": {
+      "source": "https://drive.google.com/open?id=1CxMcMpQ0DF391syFN7CLjZEMC3mLQm5o",
+      "sha256": "9d92ebc6ae274098514398053d1a4afa91032f48f03026bfd5b63175e8ee53ae",
+      "bytes": 68571347
+    },
+    "upstream/transformer.py": {
+      "source": "https://raw.githubusercontent.com/m-kazuki/cfm_mppi/837083ecf5743d1f60d56929170d01c3246685a3/cfm_mppi/models/transformer.py",
+      "sha256": "28350d36e0746638119d3433cc4a640f43512f64ff5d0c4b19ba13df4aba6ee9",
+      "bytes": 5512
+    }
+  }
+}

@@ -1,0 +1,144 @@
+"""Run a single thesis case or a deterministic partition of the full study."""
+
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict
+from functools import lru_cache
+import hashlib
+from pathlib import Path
+import json
+from multiprocessing import get_context
+
+import torch
+from .episode import (
+    _baseline,
+    _episode_ticks,
+    _outcomes,
+    _read_record,
+    _walk,
+    _write_record,
+    load_model,
+)
+from .planner import Components
+from .study import ROOT, Case, cases
+
+
+@lru_cache
+def model():
+    return load_model(Case(51, "guided", 0.95).settings())
+
+
+@lru_cache
+def source_digest():
+    digest = hashlib.sha256()
+    for p in sorted((ROOT / "src").glob("*.py")):
+        digest.update(p.name.encode())
+        digest.update(p.read_bytes())
+    return digest.hexdigest()
+
+
+def simulate(case, output):
+    settings = case.settings()
+    folder = output / case.key
+    path = folder / "episode.json.gz"
+    provenance = dict(
+        case=asdict(case),
+        settings=settings.sections,
+        torch=str(torch.__version__),
+        sources=source_digest(),
+        assets=json.loads((ROOT / "assets/sources.json").read_text())["files"],
+    )
+    if path.exists():
+        if _read_record(path)["provenance"] != provenance:
+            raise ValueError(
+                f"Settings or source changed. Choose a fresh output directory for {path}."
+            )
+        return path
+    network, scale = model()
+    # The number 1 indexes the single explicit layout inside this case.
+    # Independent views of one layout share its no-robot reference trajectory.
+    baseline_inputs = {
+        k: settings.sections[k] for k in ("scene", "motion", "crowd", "experiment")
+    }
+    baseline_id = hashlib.sha256(
+        json.dumps(baseline_inputs, sort_keys=True).encode()
+    ).hexdigest()[:16]
+    baseline = _baseline(
+        output / "baselines" / str(case.scene) / source_digest() / baseline_id,
+        1,
+        settings,
+    )
+    seed, poses, people, decisions = _walk(
+        network,
+        scale,
+        1,
+        case.alpha,
+        settings,
+        case.policy,
+        _episode_ticks(settings),
+        Components(),
+    )
+    outcomes = _outcomes(poses, people, baseline, decisions, settings)
+    _write_record(
+        path,
+        dict(
+            provenance=provenance,
+            seed=seed,
+            alpha=case.alpha,
+            variant=case.policy,
+            poses=poses,
+            people=people,
+            baseline=baseline[: len(poses)],
+            decisions=decisions,
+            outcomes=outcomes,
+        ),
+    )
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("scope", choices=("one", "all"))
+    parser.add_argument(
+        "--layout", type=int, choices=range(1, 401), metavar="1..400", default=51
+    )
+    parser.add_argument(
+        "--policy", choices=("guided", "no_peek", "follow_only"), default="guided"
+    )
+    parser.add_argument("--alpha", type=float, default=0.95)
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument(
+        "--shard", type=int, default=0, help="Zero-based partition index."
+    )
+    parser.add_argument("--shards", type=int, default=1)
+    parser.add_argument("--output", type=Path, default=Path("outputs"))
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="List selected cases without loading weights.",
+    )
+    args = parser.parse_args()
+    if not 0 <= args.alpha < 1 or args.workers < 1 or not 0 <= args.shard < args.shards:
+        parser.error("Check the confidence, worker count, and partition index.")
+    if args.scope == "one":
+        case = Case(args.layout, args.policy, args.alpha)
+        if args.policy == "follow_only":
+            case = Case(args.layout, args.policy, args.alpha, cohort="followup")
+        selected = [case]
+    else:
+        selected = list(cases())
+    selected = selected[args.shard :: args.shards]
+    if args.list:
+        print("\n".join(c.key for c in selected))
+        return
+    if args.workers == 1:
+        for case in selected:
+            print(simulate(case, args.output), flush=True)
+    else:
+        with ProcessPoolExecutor(args.workers, mp_context=get_context("spawn")) as pool:
+            for path in pool.map(simulate, selected, [args.output] * len(selected)):
+                print(path, flush=True)
+
+
+if __name__ == "__main__":
+    main()

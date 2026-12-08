@@ -1,0 +1,168 @@
+{
+  "scene": {
+    "length": 25.0,
+    "width": 2.341333333333333,
+    "home_y": -0.504,
+    "oncoming_y": 0.504,
+    "robot_start": 0.65,
+    "robot_heading_deg": 0.0,
+    "robot_radius": 0.28,
+    "ped_radius": 0.28,
+    "goal_x": 24.7,
+    "goal_radius": 0.35,
+    "first_seed": 62107,
+    "lead_range": [
+      2.5200077298980794,
+      2.5200077298980794
+    ],
+    "oncoming_range": [
+      5.8972563959140505,
+      5.8972563959140505
+    ],
+    "oncoming_gaps": [
+      [
+        4.602840306217511,
+        4.602840306217511
+      ],
+      [
+        1.2435235424643554,
+        1.2435235424643554
+      ],
+      [
+        1.2694574839543127,
+        1.2694574839543127
+      ]
+    ]
+  },
+  "motion": {
+    "dt": 0.1,
+    "horizon": 4.8,
+    "history_ticks": 8,
+    "speed_limit": 3.0,
+    "turn_limit": 2.5,
+    "lookahead": 0.25,
+    "open_lane_fraction": 0.94
+  },
+  "crowd": {
+    "neighbor_distance": 10.0,
+    "orca_horizon": 2.5,
+    "orca_response_tol": 1e-05,
+    "lead_avoids_robot": false,
+    "pace_mean": 1.0,
+    "pace_bounds": [
+      0.8,
+      1.2
+    ],
+    "pace_time": 2.0,
+    "pace_std": 0.1,
+    "ped_cap": 1.3,
+    "route_gain": 1.4
+  },
+  "sensor": {
+    "sensor_range": 18.0,
+    "obs_window": 0.4,
+    "grid_dx": 0.4,
+    "lead_lane_tolerance": 0.55,
+    "min_lead_speed": -0.15
+  },
+  "forecast": {
+    "futures": 100,
+    "visible_std": 0.3,
+    "hidden_probability": 0.35,
+    "hidden_speed": [
+      0.0,
+      1.0
+    ]
+  },
+  "stl": {
+    "peek_y": -0.1,
+    "follow_lane_tolerance": 0.1,
+    "peek_lane_tolerance": 0.1,
+    "lane_entry_seconds": 0.8,
+    "gap": 0.8,
+    "follow_rear_gap": 0.8,
+    "follow_rear_gap_tolerance": 0.2,
+    "pass_gap": 0.8,
+    "pass_lead_distance": 0.8,
+    "pass_b_lane_weight": 1.2,
+    "pass_b_clearance_weight": 6.0,
+    "pass_b_guidance_margin": 0.03,
+    "temperature": 60.0,
+    "wall_clearance": 0.05,
+    "wall_guidance_weight": 2.0,
+    "progress_ticks": 5,
+    "progress_distance": 0.1,
+    "progress_guidance_weight": 4.0,
+    "nominal_clearance": 0.06
+  },
+  "flow": {
+    "gain": 125.0,
+    "flow_steps": 100,
+    "flow_exponent": 1.6,
+    "draws": 3
+  },
+  "risk": {
+    "risk_clearance": 0.425,
+    "visible_weight": 20.0,
+    "hidden_weight": 19.5,
+    "progress_weight": 0.03,
+    "tie_order": [
+      "pass",
+      "peek",
+      "follow"
+    ]
+  },
+  "runtime": {
+    "device": "cpu",
+    "cpu_threads": 1,
+    "collect_timings": true
+  },
+  "experiment": {
+    "layouts": [
+      1
+    ],
+    "alphas": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      0.95
+    ],
+    "directory": "results/confidence_pilot",
+    "timeout_factor": 2.2,
+    "timeout_extra": 8.0,
+    "encounter_radius": 10.0
+  },
+  "variants": {
+    "guided": {
+      "label": "Guided",
+      "peek_enabled": true
+    },
+    "zero_gain": {
+      "label": "Zero gain",
+      "gain": 0.0,
+      "peek_enabled": true
+    },
+    "no_peek": {
+      "label": "No Peek",
+      "peek_enabled": false
+    }
+  },
+  "confidence": {
+    "pilot_seed": 62107,
+    "gallery_seed": 62109,
+    "lead_layout": 7,
+    "first_oncoming": [
+      5.0,
+      8.0
+    ],
+    "short_gap": [
+      1.0,
+      2.0
+    ],
+    "long_gap": [
+      4.0,
+      5.0
+    ]
+  }
+}

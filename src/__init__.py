@@ -1,1 +1,1 @@
-"""Hallway navigation experiments from Jasper Matthé’s thesis."""
+"""Hallway navigation experiments from Jasper Wai Lam Matthe’s thesis."""

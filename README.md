@@ -2,7 +2,7 @@
 
 *STL-Guided Flow Matching for Hallway Overtaking*
 
-Jasper Matthé · University of Washington · 2026
+Jasper Wai Lam Matthe · University of Washington · 2026
 
 A robot follows a slower pedestrian in a narrow hallway. It can stay behind the lead, peek into the oncoming lane, or pass. At each decision, a pretrained conditional flow matching (CFM) model generates candidate motions. Signal temporal logic (STL) guides each motion toward a maneuver. The planner uses Conditional Value at Risk to weigh the scoring of the candidates against the same possible pedestrian futures and executes one control interval.
 
@@ -88,6 +88,6 @@ To change only maneuver eligibility, select `--policy no_peek` (Follow–Pass), 
 
 ## Sources
 
-The original work is Jasper Matthé’s 2026 University of Washington thesis, *Risk-Sensitive Maneuver Selection for Robot Navigation Among Pedestrians*.
+The original work is Jasper Wai Lam Matthe’s 2026 University of Washington thesis, *Risk-Sensitive Maneuver Selection for Robot Navigation Among Pedestrians*.
 
 The simulator uses the released model of Mizuta and Leung, STLCG++ for differentiable STL, and RVO2 for pedestrian motion. [CFM-MPPI](https://github.com/m-kazuki/cfm_mppi) · [STLCG++](https://uw-ctrl.github.io/stlcg/) · [Python-RVO2](https://github.com/sybrenstuvel/Python-RVO2/tree/c2c46ba8d59556aa10faf03479293236efea154d)
